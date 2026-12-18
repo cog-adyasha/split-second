@@ -164,6 +164,8 @@ if "practice_active" not in st.session_state:
 if "practice_feedback" not in st.session_state:
     st.session_state.practice_feedback = ""
 
+if "auto_pid" not in st.session_state:
+    st.session_state.auto_pid = f"P-{random.randint(1000, 9999)}"
 if "trials" not in st.session_state:
     st.session_state.trials = []
 if "trial_active" not in st.session_state:
@@ -291,21 +293,20 @@ else:
 
     col1, col2 = st.columns(2)
     with col1:
-        participant_id = st.text_input("Participant ID (e.g., P01)", value="", placeholder="e.g., P01 or your initials")
+        participant_id = st.text_input(
+            "Anonymous Participant ID (auto-assigned)",
+            value=st.session_state.auto_pid,
+            disabled=True
+        )
 
     pid_clean = participant_id.strip()
-    if pid_clean:
-        ordered_conditions = get_counterbalanced_order(pid_clean)
-        user_trials = [t for t in st.session_state.trials if t["participant_id"] == pid_clean]
-        condition = next(
-            (c for c in ordered_conditions if sum(1 for t in user_trials if t["condition"] == c) < TARGET_PER_CONDITION),
-            ordered_conditions[-1]
-        )
-        block_num = min(len(user_trials) // TARGET_PER_CONDITION + 1, 3)
-    else:
-        user_trials = []
-        condition = CONDITIONS[0]
-        block_num = 1
+    ordered_conditions = get_counterbalanced_order(pid_clean)
+    user_trials = [t for t in st.session_state.trials if t["participant_id"] == pid_clean]
+    condition = next(
+        (c for c in ordered_conditions if sum(1 for t in user_trials if t["condition"] == c) < TARGET_PER_CONDITION),
+        ordered_conditions[-1]
+    )
+    block_num = min(len(user_trials) // TARGET_PER_CONDITION + 1, 3)
 
     with col2:
         st.text_input(f"Assigned UI Condition (Block {block_num} of 3)", value=condition, disabled=True)
@@ -324,8 +325,8 @@ else:
                 writer.writeheader()
             writer.writerow(record)
 
-        if "gcp_service_account" in st.secrets and "sheet_url" in st.secrets:
-            try:
+        try:
+            if "gcp_service_account" in st.secrets and "sheet_url" in st.secrets:
                 sheet = get_gsheet()
                 row = [
                     record["timestamp"],
@@ -339,8 +340,9 @@ else:
                     record["otp_correct"],
                 ]
                 sheet.append_row(row, value_input_option="USER_ENTERED")
-            except Exception as e:
-                st.warning(f"Saved locally, but Google Sheets sync failed: {e}")
+        except Exception:
+            # Running locally without secrets.toml, or temporary Sheets error — local CSV already saved
+            pass
 
     def log_trial(outcome, rt_ms):
         st.session_state.trial_count += 1
@@ -364,12 +366,10 @@ else:
         else:
             save_to_csv(record)
 
-    all_completed = pid_clean and len(user_trials) >= TARGET_PER_CONDITION * len(CONDITIONS)
+    all_completed = len(user_trials) >= TARGET_PER_CONDITION * len(CONDITIONS)
 
     if not st.session_state.trial_active:
-        if not pid_clean:
-            st.warning("Please enter a Participant ID before starting.")
-        elif st.session_state.awaiting_otp:
+        if st.session_state.awaiting_otp:
             st.markdown("""
             <style>
             div[data-testid="stForm"] input {
@@ -501,28 +501,27 @@ else:
                 st.rerun()
 
     # --- PARTICIPANT PROGRESS TRACKER (15 TOTAL: 5 PER CATEGORY) ---
-    if pid_clean:
-        st.divider()
-        st.subheader(f"Your Progress ({min(len(user_trials), 15)} / 15 Total Attempts)")
+    st.divider()
+    st.subheader(f"Your Progress ({min(len(user_trials), 15)} / 15 Total Attempts)")
 
-        p_cols = st.columns(3)
-        short_names = ["Clean UI", "Visual Clutter", "Cognitive Load"]
-        all_done = True
+    p_cols = st.columns(3)
+    short_names = ["Clean UI", "Visual Clutter", "Cognitive Load"]
+    all_done = True
 
-        for idx, cond in enumerate(CONDITIONS):
-            done = sum(1 for t in user_trials if t["condition"] == cond)
-            remaining = max(0, TARGET_PER_CONDITION - done)
-            if remaining > 0:
-                all_done = False
+    for idx, cond in enumerate(CONDITIONS):
+        done = sum(1 for t in user_trials if t["condition"] == cond)
+        remaining = max(0, TARGET_PER_CONDITION - done)
+        if remaining > 0:
+            all_done = False
 
-            with p_cols[idx]:
-                status_text = "Done!" if remaining == 0 else f"{remaining} left"
-                st.metric(
-                    label=short_names[idx],
-                    value=f"{min(done, TARGET_PER_CONDITION)} / {TARGET_PER_CONDITION}",
-                    delta=status_text,
-                    delta_color="normal" if remaining == 0 else "off"
-                )
+        with p_cols[idx]:
+            status_text = "Done!" if remaining == 0 else f"{remaining} left"
+            st.metric(
+                label=short_names[idx],
+                value=f"{min(done, TARGET_PER_CONDITION)} / {TARGET_PER_CONDITION}",
+                delta=status_text,
+                delta_color="normal" if remaining == 0 else "off"
+            )
 
-        if all_done:
-            st.success("🎉 You have completed all 15 attempts (5 per category)! Thank you for participating.")
+    if all_done:
+        st.success("🎉 You have completed all 15 attempts (5 per category)! Thank you for participating.")
