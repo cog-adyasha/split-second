@@ -161,6 +161,8 @@ if "practice_step" not in st.session_state:
     st.session_state.practice_step = 0
 if "practice_active" not in st.session_state:
     st.session_state.practice_active = False
+if "practice_preparing" not in st.session_state:
+    st.session_state.practice_preparing = False
 if "practice_feedback" not in st.session_state:
     st.session_state.practice_feedback = ""
 
@@ -170,6 +172,8 @@ if "trials" not in st.session_state:
     st.session_state.trials = []
 if "trial_active" not in st.session_state:
     st.session_state.trial_active = False
+if "is_preparing" not in st.session_state:
+    st.session_state.is_preparing = False
 if "start_time" not in st.session_state:
     st.session_state.start_time = None
 if "stimulus_type" not in st.session_state:
@@ -191,7 +195,7 @@ if "active_ping" not in st.session_state:
 if st.session_state.stage == "instructions":
     st.title("UI Alert Fatigue & Reaction Time Study")
     st.markdown(
-        "Welcome! This short study (~3 minutes) measures how **interface distractions and memory load** "
+        "Welcome! This short study (~5 minutes) measures how **interface distractions and memory load** "
         "affect human decision speed and accuracy."
     )
     st.divider()
@@ -215,6 +219,7 @@ if st.session_state.stage == "instructions":
         st.session_state.stage = "practice"
         st.session_state.practice_step = 0
         st.session_state.practice_active = False
+        st.session_state.practice_preparing = False
         st.session_state.practice_feedback = ""
         st.rerun()
 
@@ -237,12 +242,22 @@ elif st.session_state.stage == "practice":
             st.rerun()
 
     elif not st.session_state.practice_active:
-        if st.button(f"Start Practice Drop {st.session_state.practice_step + 1}", type="primary", use_container_width=True):
+        if st.button(
+            f"Start Practice Drop {st.session_state.practice_step + 1}",
+            type="primary",
+            use_container_width=True,
+            disabled=st.session_state.practice_preparing
+        ):
+            st.session_state.practice_preparing = True
+            st.rerun()
+
+        if st.session_state.practice_preparing:
             st.session_state.practice_feedback = ""
             with st.spinner("Watch closely... preparing practice drop..."):
                 time.sleep(random.uniform(1.2, 2.2))
             st.session_state.stimulus_type = "GO" if st.session_state.practice_step == 0 else "NOGO"
             st.session_state.practice_active = True
+            st.session_state.practice_preparing = False
             st.rerun()
 
     else:
@@ -416,7 +431,16 @@ else:
             if st.session_state.otp_feedback:
                 st.info(st.session_state.otp_feedback)
 
-            if st.button("Start new drop", type="primary", use_container_width=True):
+            if st.button(
+                "Start new drop",
+                type="primary",
+                use_container_width=True,
+                disabled=st.session_state.is_preparing
+            ):
+                st.session_state.is_preparing = True
+                st.rerun()
+
+            if st.session_state.is_preparing:
                 st.session_state.otp_feedback = ""
                 st.session_state.current_otp = str(random.randint(100000, 999999))
 
@@ -459,6 +483,7 @@ else:
                 st.session_state.stimulus_type = random.choices(["GO", "NOGO"], weights=[0.60, 0.40])[0]
                 st.session_state.start_time = time.time()
                 st.session_state.trial_active = True
+                st.session_state.is_preparing = False
                 st.rerun()
 
     else:
