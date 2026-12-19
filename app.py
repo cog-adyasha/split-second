@@ -356,8 +356,8 @@ else:
                 ]
                 sheet.append_row(row, value_input_option="USER_ENTERED")
         except Exception as e:
-         st.error(f"Google Sheets error: {e}")
-         st.stop()
+            st.error(f"Google Sheets error: {type(e).__name__} — {e!r}")
+            st.stop()
 
     def log_trial(outcome, rt_ms):
         st.session_state.trial_count += 1
