@@ -355,9 +355,9 @@ else:
                     record["otp_correct"],
                 ]
                 sheet.append_row(row, value_input_option="USER_ENTERED")
-        except Exception:
-            # Running locally without secrets.toml, or temporary Sheets error — local CSV already saved
-            pass
+        except Exception as e:
+         st.error(f"Google Sheets error: {e}")
+         st.stop()
 
     def log_trial(outcome, rt_ms):
         st.session_state.trial_count += 1
